@@ -1,0 +1,15 @@
+/build/
+/out/
+/src-dev/
+*.class
+*.jar
+*.dll
+*.exe
+/runtime/
+/lib/
+/game-assets-ios/
+/client-overrides/
+/server-data/
+/.idea/
+/.vscode/
+*.log
