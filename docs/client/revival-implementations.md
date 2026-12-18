@@ -17,6 +17,10 @@ does not claim the changes are part of an upstream Zombie Lane release.
 Before the game window opens, the player gets one Swing screen where they
 choose:
 
+- **Language** — since `0.1.5` the screen has a language selector (English,
+  French, Italian, German, Spanish). Changing it rebuilds the launcher texts
+  in place, saves the preference to `launcher.properties` and applies the
+  chosen language to the profile on Play. [implemented]
 - **Local profile** — switch between the local profiles stored under the
   profile root, or create a new one. Profiles are offline saves; sibling
   profiles are listed as neighbors (see below). [implemented]

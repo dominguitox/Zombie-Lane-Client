@@ -1,8 +1,8 @@
 [CmdletBinding()]
 param(
-    [string]$AssetsRoot = 'C:\Proyectos\Zombie-Lane-Assets',
+    [string]$AssetsRoot = '',
     [string]$OutputRoot = '',
-    [string]$Version = '0.1.4',
+    [string]$Version = '0.1.5',
     [string]$JavacPath = '',
     [switch]$Release,
     [switch]$SkipZip,
@@ -731,6 +731,9 @@ if ([string]::IsNullOrWhiteSpace($OutputRoot)) {
     $outputRoot = Get-NormalizedPath (Join-Path (Split-Path -Parent $repositoryRoot) ('Zombie-Lane-Alpha-' + $Version))
 } else {
     $outputRoot = Get-NormalizedPath $OutputRoot
+}
+if ([string]::IsNullOrWhiteSpace($AssetsRoot)) {
+    throw 'Specify -AssetsRoot with the path to the external assets folder (runtime, lib, game-assets-ios).'
 }
 $assetsRoot = Get-NormalizedPath $AssetsRoot
 

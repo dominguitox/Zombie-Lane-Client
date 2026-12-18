@@ -32,7 +32,7 @@ public final class IosMain {
    static final String MIDLET = "com.dchoc.DCiDead";
    static final String BUNDLE_PROPERTY = "zlport.ios.bundle";
    static final String CUSTOM_MISSIONS_CACHE_PROPERTY = "zlport.custom.missions.cache";
-   static final String RELEASE_VERSION = "0.1.4";
+   static final String RELEASE_VERSION = "0.1.5";
    static final String VERSION = configuredVersion();
    static final String USAGE = "Uso: zombie-lane-client [opciones]\n  --data-dir DIR    raíz local de los perfiles (por defecto %APPDATA%\\ZombieLane-1.4.4; o -Dzlport.dataDir)\n  --no-profile-picker usa directamente el directorio indicado\n  --no-launcher     sin lanzador gráfico: como antes (selector de perfil si corresponde)\n  --gl-debug        comprueba glGetError en cada llamada de GL (o -Dzlport.gl.debug=true)\n  --no-audio        sin sonido (o -Dzlport.audio=false)\n  --help            esta ayuda\nPantalla lógica fija: 1136x640. --size no se acepta; la ventana se puede redimensionar.\nCliente sin conexión: no hay servidor, cuentas en línea ni informes de sesión.\nPaquete de la app: -Dzlport.ios.bundle=DIR; por defecto game-assets-ios junto a la instalación.\nMisiones globales: -Dzlport.ios.missions=DIR; por defecto <data-dir>\\missions, compartido por todos los perfiles.";
    private static final Logger LOG = System.getLogger("zlport.launcher");
@@ -153,12 +153,15 @@ public final class IosMain {
             System.setProperty("zlport.account.id", accountId);
          }
 
-         // Apply the launcher language to the selected profile before the game
-         // reads settings. A new profile has no settings record yet: the
-         // zlport.language property lets Game.loadSettings() create a valid
-         // full record instead of writing a one-byte file here.
+         // Apply the launcher language (including a change made in the launcher
+         // screen) to the selected profile before the game reads settings. A new
+         // profile has no settings record yet: the zlport.language property lets
+         // Game.loadSettings() create a valid full record instead of writing a
+         // one-byte file here.
+         String profileLanguage = LauncherText.currentCode();
+         GameLanguage.exposeProperty(profileLanguage);
          try {
-            GameLanguage.apply(dataDir, language);
+            GameLanguage.apply(dataDir, profileLanguage);
          } catch (IOException | RuntimeException exception) {
             LOG.log(java.lang.System.Logger.Level.WARNING,
                "No se pudo aplicar el idioma al perfil; se usará la propiedad del juego", exception);

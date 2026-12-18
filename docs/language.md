@@ -42,6 +42,10 @@ Missing values are valid:
 - If the value is unknown or malformed, it is treated as missing.
 - Regional values such as `es-MX` or `fr_FR` are normalized to their base
   language.
+- Since `0.1.5` the launcher screen has a language selector. Changing it
+  updates the launcher texts immediately, saves the preference to
+  `launcher.properties` and applies the chosen code to the selected profile on
+  Play.
 
 `--no-launcher` does not open the language dialog. It uses the operating-system
 language, falling back to English. If the game later writes a supported language
@@ -71,8 +75,9 @@ therefore unchanged by the language flow, and the server is not involved.
 2. In graphical mode, a missing `language` opens the first-run dialog before
    the launcher window. Cancelling the dialog aborts the launch.
 3. The choice is saved to `launcher.properties`.
-4. `LauncherText` is switched to the chosen language, and
-   `zlport.language` is exposed to the game process.
+4. `LauncherText` is switched to the chosen language. The launcher selector
+   can change it again before Play; the final code is saved and exposed as
+   `zlport.language` to the game process.
 5. `GameLanguage.apply()` updates byte 0 of an existing settings record. A
    missing record is left missing for the game to create.
 6. The game reads the language through `Game.getDeviceLangauge()`, which gives
@@ -85,10 +90,9 @@ therefore unchanged by the language flow, and the server is not involved.
 
 The embedded catalogue `LauncherText` covers:
 
-- the first-run language dialog;
+- the first-run language dialog and the launcher language selector;
 - the main launcher, profile picker, profile creation and advanced options;
-- validation and connection messages;
-- the privacy consent dialog.
+- validation messages.
 
 Brand names, log-level identifiers (`SEVERE`, `INFO`, and so on), HTTP status
 text and server-provided detail strings are intentionally not translated.

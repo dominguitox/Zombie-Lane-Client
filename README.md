@@ -4,7 +4,7 @@ Unofficial, non-commercial source release of the offline Zombie Lane client and 
 
 This repository contains the sanitized client source and the release build script. It does not include game assets, game data, a Java runtime, the port JARs, LWJGL binaries, a server, server data, or generated release artifacts. The release is assembled locally from user-supplied assets.
 
-Since `0.1.4` the public client is offline only: it has no server/online mode, no online accounts, no connection UI and no diagnostic reports. The launcher only offers the first-run language selector, the local profile picker (create or switch LOCAL account), launch/game options and cheats.
+Since `0.1.4` the public client is offline only: it has no server/online mode, no online accounts, no connection UI and no diagnostic reports. The launcher only offers the language selector (first run and in the launcher screen), the local profile picker (create or switch LOCAL account), launch/game options and cheats.
 
 ## Source modules
 
@@ -35,20 +35,20 @@ From the repository root:
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools\build-client.ps1 `
     -AssetsRoot "C:\path\to\Zombie-Lane-Assets" `
-    -Version 0.1.4 `
+    -Version 0.1.5 `
     -Release
 ```
 
 The default output is a sibling of this repository:
 
-- Release folder: `..\Zombie-Lane-Alpha-0.1.4`
-- Release zip: `..\Zombie-Lane-Alpha-0.1.4.zip`
+- Release folder: `..\Zombie-Lane-Alpha-0.1.5`
+- Release zip: `..\Zombie-Lane-Alpha-0.1.5.zip`
 
 Options:
 
-- `-AssetsRoot`: external assets root. The default is `C:\Proyectos\Zombie-Lane-Assets`.
+- `-AssetsRoot`: external assets root (required). It must contain `runtime\`, `lib\` and `game-assets-ios\`.
 - `-OutputRoot`: override the release folder. The default is `..\Zombie-Lane-Alpha-<version>`.
-- `-Version`: release version. The default is `0.1.4`.
+- `-Version`: release version. The default is `0.1.5`.
 - `-JavacPath`: explicit JDK compiler path.
 - `-Release`: require clean, committed sources. Use this for a public release.
 - `-SkipZip`: assemble the folder but do not create the zip.
@@ -66,6 +66,13 @@ The build:
 6. Runs a headless `zlport.launcher.IosMain --help` smoke test and checks that the `[dev]` banner is absent and that the help text has no removed online flags.
 7. Creates and verifies the zip, then prints its size and SHA-256.
 
+### Version 0.1.5
+
+`0.1.5` is the final public offline release:
+
+- The launcher has a language selector; changing it updates the launcher texts immediately, saves the preference and applies the chosen language to the game profile on Play.
+- `-AssetsRoot` is required and has no default path in the build script.
+
 ### Version 0.1.4
 
 `0.1.4` turns the public client into an offline, self-contained game client:
@@ -77,7 +84,7 @@ The build:
 - The launcher keeps the first-run language selector, the local profile picker (create or switch LOCAL account), the game options (window size, fullscreen, maximized, pause on focus loss, sound, zombie spawn multiplier), the cheats (infinite energy, reversible infinite cash), the safe-defaults button and the advanced diagnostics section.
 - The build rejects removed online/report classes and project-host references in the assembled package.
 
-See [0.1.4 notes](docs/release-0.1.4.md). Earlier releases are documented in `docs/release-0.1.1.md`, `docs/release-0.1.2.md` and `CHANGELOG.md`; `docs/language.md` describes the language flow.
+See [0.1.4 notes](docs/release-0.1.4.md) and [0.1.5 notes](docs/release-0.1.5.md). Earlier releases are documented in `docs/release-0.1.1.md`, `docs/release-0.1.2.md` and `CHANGELOG.md`; `docs/language.md` describes the language flow.
 
 ## Run
 

@@ -5,6 +5,8 @@ the release version it applies to.
 
 - [Language support](language.md) - the `0.1.1+` launcher/game language flow,
   storage format and extension points.
+- [Release 0.1.5](release-0.1.5.md) - final public offline release: launcher
+  language selector and machine-independent build script.
 - [Release 0.1.4](release-0.1.4.md) - offline, self-contained public client:
   no online mode, no reports and no project-host references.
 - [Release 0.1.2](release-0.1.2.md) - previous launcher and gameplay fixes.

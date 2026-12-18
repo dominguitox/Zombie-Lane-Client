@@ -80,12 +80,14 @@ public final class PreLauncherDialog {
    }
 
    private final Path dataRoot;
-   private final PreLauncherState seed;
+   private PreLauncherState seed;
    private final boolean pickProfile;
+   private List<LocalProfiles.ProfileInfo> profiles = List.of();
    private final JDialog dialog =
       new JDialog((java.awt.Frame)null, "Zombie Lane " + IosMain.VERSION, java.awt.Dialog.ModalityType.APPLICATION_MODAL);
    private Optional<Selection> result = Optional.empty();
 
+   private JComboBox<LauncherLanguage.Language> languageBox;
    private JComboBox<LocalProfiles.ProfileInfo> profileBox;
    private javax.swing.border.TitledBorder profileTitle;
    private javax.swing.JComponent profilePanel;
@@ -128,12 +130,34 @@ public final class PreLauncherDialog {
    }
 
    private Optional<Selection> open(List<LocalProfiles.ProfileInfo> profiles) throws IOException {
+      this.profiles = List.copyOf(profiles);
+      this.installContent();
+      this.dialog.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
+      this.dialog.getRootPane().getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW)
+         .put(KeyStroke.getKeyStroke("ESCAPE"), "cancelar");
+      this.dialog.getRootPane().getActionMap().put(
+         "cancelar",
+         new javax.swing.AbstractAction() {
+            @Override
+            public void actionPerformed(java.awt.event.ActionEvent event) {
+               PreLauncherDialog.this.cancel();
+            }
+         }
+      );
+      this.dialog.setLocationRelativeTo(null);
+      this.dialog.setVisible(true);
+      return this.result;
+   }
+
+   /** Builds the launcher widgets with the current language and installs them in the dialog. */
+   private void installContent() {
       JPanel content = new JPanel(new GridBagLayout());
       content.setBorder(BorderFactory.createEmptyBorder(10, 12, 10, 12));
       int row = 0;
 
+      row = this.buildLanguageSection(content, row);
       if (this.pickProfile) {
-         row = this.buildProfileSection(content, row, profiles);
+         row = this.buildProfileSection(content, row, this.profiles);
       }
       row = this.buildGameSection(content, row);
       row = this.buildAdvancedSection(content, row);
@@ -150,23 +174,92 @@ public final class PreLauncherDialog {
       content.add(buttons, sectionConstraints(row));
 
       this.dialog.setContentPane(content);
-      this.dialog.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
-      this.dialog.getRootPane().getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW)
-         .put(KeyStroke.getKeyStroke("ESCAPE"), "cancelar");
-      this.dialog.getRootPane().getActionMap().put(
-         "cancelar",
-         new javax.swing.AbstractAction() {
-            @Override
-            public void actionPerformed(java.awt.event.ActionEvent event) {
-               PreLauncherDialog.this.cancel();
-            }
-         }
-      );
       this.dialog.pack();
       this.dialog.setMinimumSize(this.dialog.getSize());
-      this.dialog.setLocationRelativeTo(null);
-      this.dialog.setVisible(true);
-      return this.result;
+   }
+
+   private int buildLanguageSection(JPanel content, int row) {
+      JPanel section = new JPanel(new GridBagLayout());
+      section.setBorder(BorderFactory.createTitledBorder(LauncherText.get("language.title")));
+      GridBagConstraints c = newSectionConstraints();
+      section.add(new JLabel(LauncherText.get("language.label")), c);
+      c = this.fieldCell(c);
+      this.languageBox = new JComboBox<>(LauncherLanguage.all().toArray(LauncherLanguage.Language[]::new));
+      LauncherLanguage.Language current = LauncherLanguage.find(LauncherText.currentCode())
+         .orElseGet(LauncherLanguage::fallback);
+      this.languageBox.setSelectedItem(current);
+      this.languageBox.setName("launcherLanguage");
+      this.languageBox.addItemListener(event -> {
+         if (event.getStateChange() == ItemEvent.SELECTED && event.getItem() instanceof LauncherLanguage.Language language) {
+            this.changeLanguage(language.code());
+         }
+      });
+      section.add(this.languageBox, c);
+      content.add(section, sectionConstraints(row++));
+      return row;
+   }
+
+   /**
+    * Switches the launcher language in place: saves the preference, rebuilds
+    * the screen with the new texts and restores the edited option values and
+    * the selected profile. The game receives the chosen code on Play.
+    */
+   private void changeLanguage(String code) {
+      if (code == null || code.equals(LauncherText.currentCode())) {
+         return;
+      }
+      Fields edited = this.collectFields();
+      boolean showConsole = this.showConsoleBox.isSelected();
+      LocalProfiles.ProfileInfo selectedProfile = this.selectedProfile();
+      LauncherText.setLanguage(code);
+      this.seed = this.seed.withLanguage(code);
+      try {
+         this.seed.save(this.dataRoot);
+      } catch (IOException | RuntimeException exception) {
+         LOG.log(Level.WARNING, "No se pudo guardar la preferencia de idioma", exception);
+      }
+      this.installContent();
+      this.reselectProfile(selectedProfile);
+      this.applyFields(edited, showConsole);
+      this.dialog.revalidate();
+      this.dialog.repaint();
+   }
+
+   private LocalProfiles.ProfileInfo selectedProfile() {
+      if (this.profileBox == null) {
+         return null;
+      }
+      return this.profileBox.getSelectedItem() instanceof LocalProfiles.ProfileInfo profile ? profile : null;
+   }
+
+   private void reselectProfile(LocalProfiles.ProfileInfo profile) {
+      if (this.profileBox == null || profile == null) {
+         return;
+      }
+      for (int i = 0; i < this.profileBox.getItemCount(); i++) {
+         LocalProfiles.ProfileInfo item = this.profileBox.getItemAt(i);
+         if (item.id().equals(profile.id())) {
+            this.profileBox.setSelectedIndex(i);
+            return;
+         }
+      }
+   }
+
+   /** Puts back edited option values after the screen is rebuilt for a language change. */
+   private void applyFields(Fields f, boolean showConsole) {
+      this.widthField.setText(f.width());
+      this.heightField.setText(f.height());
+      this.maximizedBox.setSelected(f.maximized());
+      this.fullscreenBox.setSelected(f.fullscreen());
+      this.pauseFocusBox.setSelected(f.pauseFocus());
+      this.audioBox.setSelected(f.audio());
+      this.glDebugBox.setSelected(f.glDebug());
+      this.levelBox.setSelectedItem(f.level());
+      this.spawnField.setText(f.spawn());
+      this.infiniteEnergyBox.setSelected("1".equals(f.energyRecharge().strip()));
+      this.cashCheatBox.setSelected(f.cashCheat());
+      this.showConsoleBox.setSelected(showConsole);
+      this.defaultsRestored = f.restoreDefaults();
    }
 
    private void cancel() {

@@ -3,6 +3,21 @@
 All notable changes to the public Zombie Lane client are documented here.
 The format follows Keep a Changelog, and versions use the alpha `0.1.x` scheme.
 
+## [0.1.5]
+
+### Added
+
+- Language selector in the launcher screen: changing the language updates the
+  launcher texts immediately, saves the preference, keeps edited options and
+  the selected local profile, and applies the chosen language to the game
+  profile on Play.
+
+### Changed
+
+- `tools/build-client.ps1` requires `-AssetsRoot` and no longer ships a
+  machine-specific default path.
+- Version `0.1.5` is the final public offline release.
+
 ## [0.1.4]
 
 ### Removed
