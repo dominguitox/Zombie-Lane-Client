@@ -12,90 +12,49 @@ import java.util.Properties;
 /**
  * Own state of the pre-game launcher, stored in {@code launcher.properties} in
  * the profile root (by default {@code %APPDATA%\ZombieLane-1.4.4}). It keeps
- * the last mode, last connection (host, port), the remembered user and the
- * last profile: UI convenience only. Per-profile game options live where the
- * game already reads them ({@code zombie-lane.properties}), so there is no
- * second source of truth.
+ * the last local profile, the launcher language and the console preference:
+ * UI convenience only. Per-profile game options live where the game already
+ * reads them ({@code zombie-lane.properties}), so there is no second source of
+ * truth.
  *
- * <p>THE PASSWORD IS NEVER PERSISTED: there is no field for it in this class
- * and none is written here or anywhere else. Staging happens in
- * {@link PendingCredentials}, memory-only.</p>
+ * <p>This public client is offline only. Legacy connection keys from older
+ * builds are never read and are dropped the next time the file is saved.</p>
  */
 public final class PreLauncherState {
-   public enum Mode {
-      LOCAL, SERVER
-   }
-
    public static final String FILE_NAME = "launcher.properties";
-   static final String MODE = "mode";
-   static final String HOST = "server.host";
-   static final String PORT = "server.port";
-   static final String USER = "server.user";
-   static final String REMEMBER_USER = "server.remember-user";
    static final String LAST_PROFILE = "profile.last";
    static final String LANGUAGE = "language";
    static final String SHOW_CONSOLE = "console.visible";
    /** Dev editions only: shared missions directory; empty value = the default. */
    static final String DEV_MISSIONS = "dev.missions-directory";
 
-   private final Mode mode;
-   private final String host;
-   private final int port;
-   private final String user;
-   private final boolean rememberUser;
+   /** Keys written by older builds for the removed online mode; dropped on load. */
+   private static final String[] LEGACY_KEYS = {
+      "mode", "server.host", "server.port", "server.user", "server.remember-user"
+   };
+
    private final String lastProfile;
    private final String devMissions;
    private final String language;
    private final boolean showConsole;
 
-   private static final Mode DEFAULT_MODE = Mode.SERVER;
-   private static final String DEFAULT_HOST = "127.0.0.1";
-   private static final int DEFAULT_PORT = 6767;
-
-   private PreLauncherState(Mode mode, String host, int port, String user, boolean rememberUser, String lastProfile, String devMissions, String language) {
-      this(mode, host, port, user, rememberUser, lastProfile, devMissions, language, false);
-   }
-
-   private PreLauncherState(Mode mode, String host, int port, String user, boolean rememberUser, String lastProfile, String devMissions, String language, boolean showConsole) {
-      this.mode = mode == null ? DEFAULT_MODE : mode;
-      this.host = host == null ? "" : host.strip();
-      this.port = port;
-      this.user = user == null ? "" : user.strip();
-      this.rememberUser = rememberUser;
+   private PreLauncherState(String lastProfile, String devMissions, String language, boolean showConsole) {
       this.lastProfile = lastProfile == null ? "" : lastProfile.strip();
       this.devMissions = devMissions == null ? "" : devMissions.strip();
       this.language = LauncherLanguage.normalize(language).orElse("");
       this.showConsole = showConsole;
    }
 
-   /** Builds a state validating the field values: invalid ones fall back to their defaults. */
-   public static PreLauncherState of(
-      Mode mode, String host, Integer port, String user, boolean rememberUser, String lastProfile, String devMissions
-   ) {
-      return of(mode, host, port, user, rememberUser, lastProfile, devMissions, "");
-   }
-
-   /** Builds a state validating the field values: invalid ones fall back to their defaults. */
-   public static PreLauncherState of(
-      Mode mode, String host, Integer port, String user, boolean rememberUser, String lastProfile, String devMissions, String language
-   ) {
-      int resolvedPort = port == null ? DEFAULT_PORT : port;
-      if (resolvedPort < ServerConnection.MIN_PORT || resolvedPort > ServerConnection.MAX_PORT) {
-         resolvedPort = DEFAULT_PORT;
-      }
-      String resolvedUser = (user == null ? "" : user.strip());
-      if (ServerConnection.validateUser(resolvedUser) != null) {
-         resolvedUser = "";
-      }
-      String resolvedProfile = (lastProfile == null ? "" : lastProfile.strip());
+   public static PreLauncherState of(String lastProfile, String devMissions, String language) {
+      String resolvedProfile = lastProfile == null ? "" : lastProfile.strip();
       if (!resolvedProfile.matches("\\d{15}")) {
          resolvedProfile = "";
       }
-      return new PreLauncherState(mode, host, resolvedPort, resolvedUser, rememberUser, resolvedProfile, devMissions, language);
+      return new PreLauncherState(resolvedProfile, devMissions, language, false);
    }
 
    public static PreLauncherState defaults() {
-      return new PreLauncherState(DEFAULT_MODE, DEFAULT_HOST, DEFAULT_PORT, "", true, "", "", "");
+      return new PreLauncherState("", "", "", false);
    }
 
    /** Reads the file; any missing or invalid value falls back to the defaults. */
@@ -112,39 +71,29 @@ public final class PreLauncherState {
          return defaults();
       }
 
-      Mode mode = DEFAULT_MODE;
-      String modeText = p.getProperty(MODE, "").strip();
-      if ("local".equalsIgnoreCase(modeText)) {
-         mode = Mode.LOCAL;
-      } else if ("server".equalsIgnoreCase(modeText) || "servidor".equalsIgnoreCase(modeText)) {
-         mode = Mode.SERVER;
-      }
-      int port = DEFAULT_PORT;
-      String portText = p.getProperty(PORT, "").strip();
-      if (!portText.isEmpty()) {
-         try {
-            port = Integer.parseInt(portText);
-         } catch (NumberFormatException ignored) {
-            port = DEFAULT_PORT;
-         }
-      }
-      boolean remember = !"false".equalsIgnoreCase(p.getProperty(REMEMBER_USER, "true").strip());
       String devMissions = p.getProperty(DEV_MISSIONS, "").strip();
-      String host = p.getProperty(HOST, "").strip();
-      if (ServerConnection.validateHost(host) != null) {
-         host = "";
-      }
-      String user = p.getProperty(USER, "").strip();
-      if (ServerConnection.validateUser(user) != null) {
-         user = "";
-      }
       String lastProfile = p.getProperty(LAST_PROFILE, "").strip();
       if (!lastProfile.matches("\\d{15}")) {
          lastProfile = "";
       }
       String language = LauncherLanguage.normalize(p.getProperty(LANGUAGE, "").strip()).orElse("");
       boolean showConsole = Boolean.parseBoolean(p.getProperty(SHOW_CONSOLE, "false").strip());
-      return new PreLauncherState(mode, host, port, user, remember, lastProfile, devMissions, language, showConsole);
+      PreLauncherState state = new PreLauncherState(lastProfile, devMissions, language, showConsole);
+      boolean hasLegacy = false;
+      for (String key : LEGACY_KEYS) {
+         if (p.containsKey(key)) {
+            hasLegacy = true;
+            break;
+         }
+      }
+      if (hasLegacy) {
+         try {
+            state.save(dataRoot);
+         } catch (IOException | RuntimeException ignored) {
+            // Scrubbing legacy keys is best effort; they are never read anyway.
+         }
+      }
+      return state;
    }
 
    /** Writes the file atomically (temporary file then move). */
@@ -169,17 +118,9 @@ public final class PreLauncherState {
       StringBuilder s = new StringBuilder();
       s.append("# Pre-game launcher state. Convenience only: game and launch options").append(n);
       s.append("# live in zombie-lane.properties inside each profile folder.").append(n);
-      s.append("# No password is ever stored in this file or anywhere; there is no field for it.").append(n);
       if (!this.language.isEmpty()) {
          s.append(LANGUAGE).append('=').append(this.language).append(n);
       }
-      s.append(MODE).append('=').append(this.mode == Mode.LOCAL ? "local" : "server").append(n);
-      s.append(HOST).append('=').append(this.host).append(n);
-      s.append(PORT).append('=').append(this.port).append(n);
-      if (this.rememberUser) {
-         s.append(USER).append('=').append(this.user).append(n);
-      }
-      s.append(REMEMBER_USER).append('=').append(this.rememberUser).append(n);
       s.append(LAST_PROFILE).append('=').append(this.lastProfile).append(n);
       if (!this.devMissions.isEmpty()) {
          // Hand-rolled writer: escape backslashes the way java.util.Properties reads them.
@@ -192,26 +133,6 @@ public final class PreLauncherState {
    /** Test hook: the rendered file text without touching the disk. */
    static String renderText(PreLauncherState state) {
       return state.render();
-   }
-
-   public Mode mode() {
-      return this.mode;
-   }
-
-   public String host() {
-      return this.host;
-   }
-
-   public int port() {
-      return this.port;
-   }
-
-   public String user() {
-      return this.user;
-   }
-
-   public boolean rememberUser() {
-      return this.rememberUser;
    }
 
    public String lastProfile() {
@@ -230,19 +151,15 @@ public final class PreLauncherState {
       return this.showConsole;
    }
 
-   public PreLauncherState withUser(String user) {
-      return new PreLauncherState(this.mode, this.host, this.port, user, this.rememberUser, this.lastProfile, this.devMissions, this.language);
-   }
-
    public PreLauncherState withMissionDirectory(String directory) {
-      return new PreLauncherState(this.mode, this.host, this.port, this.user, this.rememberUser, this.lastProfile, directory, this.language);
+      return new PreLauncherState(this.lastProfile, directory, this.language, this.showConsole);
    }
 
    public PreLauncherState withLanguage(String language) {
-      return new PreLauncherState(this.mode, this.host, this.port, this.user, this.rememberUser, this.lastProfile, this.devMissions, language, this.showConsole);
+      return new PreLauncherState(this.lastProfile, this.devMissions, language, this.showConsole);
    }
 
    public PreLauncherState withShowConsole(boolean showConsole) {
-      return new PreLauncherState(this.mode, this.host, this.port, this.user, this.rememberUser, this.lastProfile, this.devMissions, this.language, showConsole);
+      return new PreLauncherState(this.lastProfile, this.devMissions, this.language, showConsole);
    }
 }

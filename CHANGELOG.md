@@ -3,6 +3,30 @@
 All notable changes to the public Zombie Lane client are documented here.
 The format follows Keep a Changelog, and versions use the alpha `0.1.x` scheme.
 
+## [0.1.4]
+
+### Removed
+
+- Online play: server/online mode, host/port/user/password fields, account
+  registration, server save sync, launch gate, connection check button and
+  the `--mode`, `--server` and `--user` flags.
+- Diagnostic reports: consent dialog, report token, pending/sent report
+  queue, report uploads and their launcher texts.
+- All stable project-host references from launcher text, release notes, build
+  output and documentation.
+
+### Changed
+
+- The public client is offline only. The launcher keeps the first-run
+  language selector, the local profile picker (create or switch LOCAL
+  account), the game options, the cheats, safe defaults and the advanced
+  diagnostics section.
+- Startup removes leftovers of older builds (report token, consent file,
+  pending/sent reports, staged report sessions and the session marker) and
+  drops legacy connection keys from `launcher.properties`.
+- The build rejects removed online/report classes and project-host
+  references in the assembled package.
+
 ## [0.1.3] - 2026-10-28
 
 ### Added

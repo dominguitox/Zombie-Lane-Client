@@ -714,6 +714,5 @@ Relevant implementation in this tree:
 [`Area.java`](../../src/game-ios/com/dchoc/idead/areas/Area.java),
 [`GameEngine.java`](../../src/game-ios/com/dchoc/idead/GameEngine.java),
 [`Toolkit.java`](../../src/game-ios/com/dchoc/toolkit/Toolkit.java),
-[`ServerConnection.java`](../../src/launcher-ios/zlport/launcher/ServerConnection.java),
 [`IosMain.java`](../../src/launcher-ios/zlport/launcher/IosMain.java), and
 [`RecordStore.java`](../../src/platform-1001/javax/microedition/rms/RecordStore.java).

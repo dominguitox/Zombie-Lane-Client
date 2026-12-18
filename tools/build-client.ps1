@@ -2,7 +2,7 @@
 param(
     [string]$AssetsRoot = 'C:\Proyectos\Zombie-Lane-Assets',
     [string]$OutputRoot = '',
-    [string]$Version = '0.1.3',
+    [string]$Version = '0.1.4',
     [string]$JavacPath = '',
     [switch]$Release,
     [switch]$SkipZip,
@@ -604,6 +604,14 @@ function Assert-NoForbiddenEntries {
             $violations.Add("$relative ($violation)")
         }
     }
+    foreach ($item in Get-ChildItem -LiteralPath $Root -File -Recurse -Force | Where-Object {
+        $_.Extension -in '.txt', '.bat', '.properties', '.xml', '.json', '.html', '.cmd'
+    }) {
+        $text = [System.IO.File]::ReadAllText($item.FullName)
+        if ($text -match '(?i)jorgelio') {
+            $violations.Add("project host reference in $(Get-RelativePath -Root $Root -FullName $item.FullName)")
+        }
+    }
     if ($violations.Count -gt 0) {
         throw "The release output contains forbidden entries:`n$($violations -join "`n")"
     }
@@ -635,6 +643,12 @@ function Assert-CompiledClasses {
     $badClasses = @(Get-ChildItem -LiteralPath $OverridesRoot -File -Recurse -Force | Where-Object { $_.Name.Split('$')[0] -match '(?i)Smoke|Probe' })
     if ($badClasses.Count -gt 0) {
         throw "client-overrides contains smoke or probe classes:`n$($badClasses.FullName -join "`n")"
+    }
+    $removedOnlineClasses = @(Get-ChildItem -LiteralPath $OverridesRoot -File -Recurse -Force | Where-Object {
+        $_.Name.Split('$')[0] -match '^(ServerConnection|ServerSaveSync|SessionReport|AlphaConsent|ConnectivityChecks)$'
+    })
+    if ($removedOnlineClasses.Count -gt 0) {
+        throw "client-overrides contains removed online or report classes:`n$($removedOnlineClasses.FullName -join "`n")"
     }
 
     $devModeClass = Join-Path $OverridesRoot 'zlport\dev\DevMode.class'
@@ -698,8 +712,11 @@ function Assert-SmokeTest {
     if ($text -match '\[dev\]' -or $text -match 'ganchos de desarrollo') {
         throw 'The headless launcher smoke test detected development mode in the release.'
     }
-    if ($text -notmatch 'Uso: zombie-lane-ios') {
+    if ($text -notmatch 'Uso: zombie-lane-client') {
         throw 'The headless launcher smoke test did not print the expected help text.'
+    }
+    if ($text -match '(?i)jorgelio|--server|--mode') {
+        throw 'The headless launcher smoke test found removed online or project-host text in the help output.'
     }
 }
 
@@ -798,10 +815,10 @@ $batchContents = @(
     'set "ZL_SHOW_CONSOLE=false"',
     'if exist "%ZL_DATA%\launcher.properties" findstr /i /x /c:"console.visible=true" "%ZL_DATA%\launcher.properties" >nul && set "ZL_SHOW_CONSOLE=true"',
     'if /i "%ZL_SHOW_CONSOLE%"=="true" goto show_console',
-    ('start "" /b "runtime\bin\javaw.exe" "-Dzlport.client.version=' + $Version + '" "-Dzlport.server.url=http://127.0.0.1:6767/dead/" "-Dzlport.ios.bundle=%~dp0game-assets-ios" -cp "client-overrides;lib\*" zlport.launcher.IosMain'),
+    ('start "" /b "runtime\bin\javaw.exe" "-Dzlport.client.version=' + $Version + '" "-Dzlport.ios.bundle=%~dp0game-assets-ios" -cp "client-overrides;lib\*" zlport.launcher.IosMain'),
     'exit /b 0',
     ':show_console',
-    ('"runtime\bin\java.exe" "-Dzlport.client.version=' + $Version + '" "-Dzlport.server.url=http://127.0.0.1:6767/dead/" "-Dzlport.ios.bundle=%~dp0game-assets-ios" -cp "client-overrides;lib\*" zlport.launcher.IosMain'),
+    ('"runtime\bin\java.exe" "-Dzlport.client.version=' + $Version + '" "-Dzlport.ios.bundle=%~dp0game-assets-ios" -cp "client-overrides;lib\*" zlport.launcher.IosMain'),
     'set "ZL_EXIT=%ERRORLEVEL%"',
     'if not "%ZL_EXIT%"=="0" pause',
     'exit /b %ZL_EXIT%',
@@ -829,8 +846,7 @@ $versionContents = @(
     "Compiler: javac $($compilerInfo.Version) (--release 21, UTF-8)",
     "Runtime: java $($runtimeVersion.Version)",
     "Class list: tools/client-classes.txt ($($repositoryInfo.ClassList.Count) entries, $compiledClassCount classes)",
-    'Server: not included',
-    'Default server URL: http://127.0.0.1:6767/dead/',
+    'Mode: offline local only (no server, no online accounts, no reports)',
     'Contents: runtime, lib, game-assets-ios, client-overrides, launcher'
 ) -join "`r`n"
 [System.IO.File]::WriteAllText(
@@ -840,56 +856,44 @@ $versionContents = @(
 )
 
 $releaseNotes = @"
-Zombie Lane Revival - Alpha $Version
+Zombie Lane Client - Alpha $Version
 ========================================
 
-This package contains the player edition of the client. It does not include the
-server or any server data.
+This package contains the offline, public player build of the client. It does
+not include a server, online accounts or diagnostic reports.
 
 Changes in this build:
-- Dev mode is compiled out: the release uses the no-op DevMode and
-  LauncherDevOptions classes, so the "[dev]" banner and dev-only launcher
-  controls are not present.
-- The launcher asks for a language on first run (English, French, Italian,
-  German or Spanish), stores it locally in launcher.properties and applies it
-  to the selected profile. No language data is sent to the server.
-- The launcher fills option fields from defaults when no local profile is
-  available, and reports width and height independently. Duplicate
-  zombie-lane.properties warnings are no longer shown.
-- The Play button stays enabled and validates the form before launch.
+- Offline only: the launcher no longer has a server/online mode, connection
+  fields or a "Test connections" button. The game always runs with its
+  network guard installed, so no http/https connection is opened.
+- The launcher now only offers the first-run language selector, the local
+  profile picker (create or switch LOCAL account) and the launch/game
+  options: window size, fullscreen, maximized, pause on focus loss, sound,
+  zombie spawn multiplier, infinite energy, infinite cash, safe defaults and
+  the advanced diagnostics section.
+- Removed the diagnostic report system and its consent dialog, the report
+  token and every report upload; no session data leaves the computer.
+- Removed all stable project-host references from the launcher, the packaged
+  notes and the source documentation.
+- Leftovers from older builds in the profile folder (report token, consent
+  file, pending/sent reports, staged report sessions and legacy connection
+  keys) are deleted or ignored on startup.
 - Local profiles can enable infinite energy or reversible infinite cash; the
-  cash helper keeps the saved balance honest. Server sessions ignore these
-  local-only cheats.
-- Game options include a safe-defaults action that disables cheats and
-  restores a conservative 1136x640 window with normal gameplay values.
-- Music and sound effects have separate 0-100 volume sliders; zero is silent.
+  cash helper keeps the saved balance honest. Local profiles are listed as
+  neighbors so they can be visited.
 - The generated launcher hides CMD by default. The launcher can opt in to
   showing the console on the next start; logs remain available in the log file.
-- Expected startup probes are summarized instead of flooding the console;
-  actual failures retain their stack traces.
-- With explicit consent, one ZIP per session is sent to
-  https://reports.jorgelio.cl/reports/index.php separately from the game
-  server. Reports are limited to 1 MiB; failed uploads stay local for bounded
-  retries.
-- Existing alpha consent must be confirmed again for the new destination.
-- Public report uploads require a unique per-tester key in the local
-  report-token.txt file; no key is included in the public package.
-- The receiver must accept this build's version and have a tester token
-  provisioned before live uploads work.
-- The manual connection check uses one report-receiver GET in LOCAL mode. In
-  SERVER mode it checks the selected game server, public page and snapshot, and
-  report receiver. Probes use GET only; no username, password or report is
-  sent.
+- Game options include a safe-defaults action that disables cheats and
+  restores a conservative 1136x640 window with normal gameplay values.
 - The build compiles the explicit public client class list with the release
   stubs instead of scanning every source file in the tree.
 - Release assembly rejects server code and data, sources, tools, tests, docs,
-  build scripts, dev classes, smoke/probe classes, and archives.
+  build scripts, dev classes, smoke/probe classes, removed online/report
+  classes, project-host references and archives.
 - Version: $Version.
 
 Running:
 - Double-click "Run Zombie Lane Alpha.bat" or run it from a terminal.
-- The launcher defaults to http://127.0.0.1:6767/dead/. Change the server in
-  the launcher or pass -Dzlport.server.url=... to java.
 - A Java runtime is bundled in runtime/; no system Java installation is
   required.
 

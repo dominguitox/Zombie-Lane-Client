@@ -33,11 +33,6 @@ src\game-ios\com\dchoc\idead\missions\CustomMissions.java
 src\game-ios\com\dchoc\idead\missions\CustomMissionsBootstrap.java
 src\game-ios\com\dchoc\idead\tracking\Event.java
 src\game-ios\com\dchoc\idead\GameEngine.java
-src\launcher-ios\zlport\launcher\ServerConnection.java
-src\launcher-ios\zlport\launcher\ConnectivityChecks.java
-src\launcher-ios\zlport\launcher\ServerSaveSync.java
-src\launcher-ios\zlport\launcher\AlphaConsent.java
-src\launcher-ios\zlport\launcher\SessionReport.java
 src\launcher-ios\zlport\launcher\PreLauncherState.java
 src\launcher-ios\zlport\launcher\PendingCredentials.java
 src\launcher-ios\zlport\launcher\PreLauncherDialog.java

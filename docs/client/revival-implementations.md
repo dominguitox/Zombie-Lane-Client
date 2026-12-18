@@ -10,200 +10,91 @@ does not claim the changes are part of an upstream Zombie Lane release.
 
 ## Pre-game launcher
 
+**Applies to:** the public `0.1.4` tree. This client is offline only.
+
 ### Goal
 
 Before the game window opens, the player gets one Swing screen where they
 choose:
 
-- **Mode LOCAL** — game traffic is blocked. The manual **Probar conexiones**
-  button remains available and checks only the report receiver with one GET;
-  it does not contact game or public-status services. Separately, a report may
-  be sent through the dedicated report client only after explicit alpha
-  consent. No save review, no anticheat. Other local profiles keep being listed
-  as neighbors exactly as `LocalProfiles` does today. [implemented]
-- **Mode SERVER** — host, port, user name and password fields, and a manual
-  **Probar conexiones** button. In SERVER mode it runs four read-only checks
-  concurrently: `GET /health` on the typed game host (3 second timeout), the
-  public page at `https://zl.jorgelio.cl/status`, its sanitized status JSON at
-  `/status/public-status.json` (must say online and be no more than 5 minutes
-  old), and `GET https://reports.jorgelio.cl/health.php`. In LOCAL mode the
-  same button checks only the report receiver with one GET; it does not contact
-  game or public-status services. External checks use 4-second connect/read
-  timeouts and do not follow redirects. Neither mode sends credentials or a
-  report. This is separate from the launch gate, which checks only the selected
-  game server before online play. [implemented]
+- **Local profile** — switch between the local profiles stored under the
+  profile root, or create a new one. Profiles are offline saves; sibling
+  profiles are listed as neighbors (see below). [implemented]
 - **Window and game options** — fullscreen, maximized, window size (the
   1136x640 logical resolution never changes; only the OS window), pause on
   focus loss, audio on/off (`--no-audio`), log level, and the zombie spawn
-  multiplier field (`spawn.multiplicador`, 1.0–5.0, default 2.0). Two
+  multiplier field (`spawn.multiplicador`, 1.0-5.0, default 2.0). Two
   checkboxes replace the old per-value fields: "Infinite energy"
   (`energia.recarga=1`; an already-tuned value in the file is preserved when
-  the box is unchecked) and "Infinite cash" (`trucos.billetes`, disabled in
-  server mode — the cheat never reaches a server session). The cash helper
-  keeps an honest book: the save always stores the real balance (earnings
-  in, spends out, min 0), so unchecking the cheat reverses it instead of
-  leaving a 9,999,999 wallet behind. `roda.passo`
-  (wheel zoom step) and `vizinho.intervalo` (neighbour minutes) lost their
-  launcher fields and remain file-only keys. Invalid or unmatched values
-  still fall back to defaults with a warning in the log; the launcher
-  validates what it owns. Diagnostics (`--gl-debug` equivalent, `FINE`
-  logging) live in a collapsible "Avanzado" section. [implemented]
+  the box is unchecked) and "Infinite cash" (`trucos.billetes`). The cash
+  helper keeps an honest book: the save always stores the real balance
+  (earnings in, spends out, min 0), so unchecking the cheat reverses it
+  instead of leaving a 9,999,999 wallet behind. `roda.passo` (wheel zoom step)
+  and `vizinho.intervalo` (neighbour minutes) remain file-only keys. Invalid
+  or unmatched values still fall back to defaults with a warning in the log;
+  the launcher validates what it owns. Diagnostics (`--gl-debug` equivalent,
+  `FINE` logging) live in a collapsible "Avanzado" section. [implemented]
 - **Dev options** — the dev shared-missions directory field is compiled out of
   the player edition. The real UI builder lives in the separate revival
-  repository's dev tree (`src-dev`; see
-  [editions.md](./editions.md)); this repository ships the
-  no-op
-  [`src-release`](../../src-release/zlport/dev/LauncherDevOptions.java)
-  body that `tools/build-client.ps1` compiles, so the player binary contains
-  no dev missions field at all, not a hidden one. [implemented]
+  repository's dev tree (`src-dev`; see [editions.md](./editions.md)); this
+  repository ships the no-op
+  [`src-release`](../../src-release/zlport/dev/LauncherDevOptions.java) body
+  that `tools/build-client.ps1` compiles, so the player binary contains no dev
+  missions field at all, not a hidden one. [implemented]
+
+### Offline only
+
+There is no server mode, no host/port/user/password form, no "Test
+connections" button, no account registration, no diagnostic reports and no
+consent dialog in this tree. `IosMain` installs `zlport.launcher.OfflineNetwork`
+before the runtime starts: the guard is a `URLStreamHandlerFactory` that
+answers every `http`/`https` attempt with an immediate `ConnectException`
+without opening a socket, so game servlet, asset and session requests cannot
+leave the machine. On startup, `IosMain.scrubLegacyData` removes report
+leftovers from older builds (`report-token.txt`, `alpha.properties`,
+`logs/informes`, `logs/sesiones`, the session marker) and
+`PreLauncherState.load` drops legacy connection keys from
+`launcher.properties`. [implemented]
 
 ### Files changed
 
 - [`PreLauncherDialog.java`](../../src/launcher-ios/zlport/launcher/PreLauncherDialog.java)
-  is the dialog itself. The validation of every field
-  (`validateFields`, `optionValues`) and the connection semantics
-  (`ServerConnection`) are plain logic without Swing, so smoke tests run
-  headless. Player-visible strings are localized (see
-  [the language notes](../language.md)). [implemented]
+  is the dialog itself. The validation of every field (`validateFields`,
+  `optionValues`) is plain logic without Swing, so it can be tested headless.
+  Player-visible strings are localized (see [the language notes](../language.md)).
+  [implemented]
 - [`PreLauncherState.java`](../../src/launcher-ios/zlport/launcher/PreLauncherState.java)
   stores the launcher's own state in `launcher.properties` at the profile
-  root: `mode`, `server.host`, `server.port`, `server.user` (only when
-  "Recordar usuario" is checked), `server.remember-user`, `profile.last` and,
-  in the dev edition, `dev.missions-directory`. Keys are English; invalid saved
-  values fall back to defaults. Game options are never duplicated here —
-   they are written to each profile's `zombie-lane.properties`, which the game
-   already reads (see `Settings.saveLauncherOptions` in
-   [`Settings.java`](../../src/launcher/zlport/launcher/Settings.java)). The file
-  is new, so there are no legacy keys to keep compatible; the Portuguese
-  `zombie-lane.properties` keys stay as they are for post-launch
-  compatibility. [implemented]
-- [`ServerConnection.java`](../../src/launcher-ios/zlport/launcher/ServerConnection.java)
-  composes the game URL (`http://HOST:PORT/dead/`), validates host/port/user,
-  and implements the launch-gate `GET /health` probe without following
-  redirects. `parseEndpoint` backs the `--server HOST:PORT` flag.
+  root: `profile.last`, `language`, `console.visible` and, in the dev edition,
+  `dev.missions-directory`. Game options are never duplicated here — they are
+  written to each profile's `zombie-lane.properties`, which the game already
+  reads (see `Settings.saveLauncherOptions` in
+  [`Settings.java`](../../src/launcher/zlport/launcher/Settings.java)).
   [implemented]
-- [`ConnectivityChecks.java`](../../src/launcher-ios/zlport/launcher/ConnectivityChecks.java)
-   implements the button's four concurrent GET checks in SERVER mode: game
-   `/health`, public page, public status snapshot, and the report receiver's
-   `/health.php`. LOCAL mode checks only that receiver endpoint. Neither mode
-   sends credentials or a report body; missing, stale, or offline public
-   status data is unavailable. [implemented]
-- [`PendingCredentials.java`](../../src/launcher-ios/zlport/launcher/PendingCredentials.java)
-  stages the typed password in memory for the current JVM run only.
-  See the password decision below. [implemented]
-- [`IosMain.java`](../../src/launcher-ios/zlport/launcher/IosMain.java) wires the
-  dialog between argument parsing and runtime installation: parses the new
-  flags, seeds the dialog (flags &gt; saved state &gt; `-Dzlport.server.url`
-  &gt; defaults 127.0.0.1:6767), applies mode/connection, then continues with
-  the existing profile/settings/runtime flow. [implemented]
+- [`IosMain.java`](../../src/launcher-ios/zlport/launcher/IosMain.java) wires
+  the dialog between argument parsing and runtime installation: parses
+  `--no-launcher`, seeds the dialog from the saved state, installs the offline
+  network guard, then continues with the profile/settings/runtime flow. The
+  only launch flags are `--data-dir`, `--no-profile-picker`, `--no-launcher`,
+  `--gl-debug`, `--no-audio` and `--help`; `--mode`, `--server` and `--user`
+  no longer exist. [implemented]
 - [`LocalProfiles.java`](../../src/launcher-ios/zlport/launcher/LocalProfiles.java)
-  gained launcher helpers on top of its existing logic: `profiles` lists the
-  valid profiles without any dialog, and `createNew(dataRoot, name)` creates a
-  profile non-interactively from an explicit name (the launcher asks for the
-  name in its own screen). Discovery, legacy migration and the standalone
-  picker dialog are untouched. [implemented]
-- [`LauncherDevOptions.java`](../../src-release/zlport/dev/LauncherDevOptions.java)
-  compiles the no-op dev-options body into the player edition; the real UI
-  builder lives in the dev tree of the separate revival repository, so the
-  player binary has no dev field. See
-  [editions.md](./editions.md). [implemented]
+  provides `profiles` to list the valid profiles without any dialog and
+  `createNew(dataRoot, name)` to create a profile from an explicit name.
+  Discovery, legacy migration and the standalone picker dialog are untouched.
+  [implemented]
 - The release launcher (`Run Zombie Lane Alpha.bat`, assembled by
   `tools/build-client.ps1`) starts `IosMain` with the compiled
-  `client-overrides` classes ahead of the externally supplied `lib` JARs.
-  `-Dzlport.server.url` seeds the connection fields before any
-  `launcher.properties` exists (first run) and applies directly when running
-  with `--no-launcher`; once the launcher saves the state, the state wins.
-  Extra arguments are forwarded (`--no-launcher`, `--mode`,
-  `--no-profile-picker` keep working). [implemented]
-
-### LOCAL mode: game networking is blocked
-
-In LOCAL mode the launcher installs `zlport.launcher.OfflineNetwork` before
-the runtime starts. This choice is deliberate: the guard is a
-`URLStreamHandlerFactory` that answers every `http`/`https` attempt with an
-immediate `ConnectException` without opening a socket. Covering all servlet,
-asset and session requests (current and future) needs zero per-servlet
-changes and cannot silently regress into partial connectivity; a per-servlet
-fail-fast flag inside the game code would have to chase every request path.
-The install therefore happens explicitly and only for LOCAL mode, so SERVER
-mode still reaches the configured server. The separate diagnostic-report
-uploader uses `java.net.http.HttpClient` and can send only after explicit alpha
-consent; it is not a game-server request. The manual connection button in
-LOCAL mode checks only the report receiver with a read-only GET. The revival
-repository's smoke suite starts a fake HTTP server on the local machine,
-selects LOCAL mode, and proves the server receives zero game-network
-connections while every blocked attempt is still recorded. [implemented],
-[smoke-tested]
-
-### SERVER mode: connection and identity
-
-`zlport.server.url` is composed as `http://HOST:PORT/dead/` (the shape the
-client already expects). The account id decision is below. The launch gate's
-health probe contacts only the typed game host; the manual multi-service
-button separately contacts the fixed public status and report-health URLs
-listed above, only when pressed. Before starting the game in SERVER mode the
-launcher runs the game-health probe and **refuses to launch when the server
-does not answer**: without a
-reachable server there is no online play (client-side validation of the
-typed user and password happens first, without network). The same gate covers
-`--no-launcher` scripted SERVER launches: they print the message and exit 1
-instead of silently falling back to offline play. Verified live: a dead port
-exits 1 in about 1 s, and a live server completes the handshake. [implemented],
-[smoke-tested]
-
-### Account identity rule
-
-In SERVER mode the launcher authenticates against `/auth/register` or
-`/auth/login` and uses the **server-issued numeric id** as
-`zlport.account.id`; the local profile folder remains save storage. The game
-handshake (`CreateNewSession`) re-sends that id as `username` with the password
-staged in memory, and the server resolves it by numeric id (or by
-case-insensitive user name). The typed user is only the fallback identity for
-scripted launches without a dialog; an explicit `-Dzlport.account.id` wins.
-Local profiles are not
-injected as neighbors in SERVER mode — the roster comes from the server's
-account list. In LOCAL mode nothing talks to a server, so the 15-digit numeric
-profile folder id stays as today and sibling profiles are injected as local
-neighbors. `IosMain.accountIdFor` implements the fallback. [implemented] A
-packaged client completed a live `CreateNewSession` 200 against the revival
-server. [smoke-tested]
-
-### Password handling (client side)
-
-The launcher enforces a 4–128 character password length, authenticates
-against `/auth/register` and `/auth/login`, and sends the password in the form
-body over plain HTTP: loopback or trusted LAN only, never a real password on
-an untrusted network. The password is staged only in memory
-(`PendingCredentials`), never in launcher properties, system properties, logs
-or the command line; "Recordar usuario" remembers only the user name.
-Storage, hashing policy and account limits are implemented in the revival
-server (separate repository) and are not documented here.
-
-### CLI flags and compatibility
-
-- `--mode local|server` preselects the mode (`servidor` accepted as a value).
-- `--server HOST:PORT` preselects the connection (validated; a pasted game
-  URL is tolerated).
-- `--user NAME` preselects the user name (validated).
-- `--no-launcher` skips the pre-game launcher entirely: the previous flow
-  (old profile picker dialog, unless `--no-profile-picker`) runs, and the
-  mode/connection are resolved from flags, saved state and
-  `-Dzlport.server.url` as the launcher would have done.
-- `--no-profile-picker` and `--data-dir DIR` keep their previous behavior.
-  Without `--no-launcher`, profile selection happens inside the launcher
-  screen instead of the old dialog, and the legacy flat-save migration still
-  runs. [implemented]
+  `client-overrides` classes ahead of the externally supplied `lib` JARs. The
+  build rejects removed online/report classes and project-host references in
+  the assembled package. [implemented]
 
 ### Validation state
 
-The launcher's validation, connection and profile behavior is covered by the
-smoke tests of the separate revival repository, which drove a live server,
-launched the packaged runtime in LOCAL and SERVER modes, and built the player
-edition. Earlier claims in this section are historical implementation notes.
-[implemented] [smoke-tested]
-
-Launcher UI layout, in-game visible play and live custom-mission appearance
-still require a real visible session. [not exercised in a live session]
+The 0.1.4 launcher is built with `-Release`, which compiles the explicit
+class list, checks the release stubs and runs the headless `--help` smoke
+test. Launcher UI layout and in-game visible play still require a real visible
+session. [not exercised in a live session]
 
 ## Local player profile picker
 
